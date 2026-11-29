@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cat Cafe Reference Pit - Made by Hex :3</title>
+<style>
+:root { --bg: #f6f1ea; --card: #fffdf9; --ink: #2d241c; --dim: #7a6a5a; --accent: #b0602c; --chip: #ece2d4; --edge: #dccfbd; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1a16; --card: #2a231d; --ink: #f1e8dc; --dim: #b4a592; --accent: #e08a4e; --chip: #3a3027; --edge: #4a3d31; } }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--edge); padding: 14px 16px; }
+.bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.bg::before { content: ""; position: absolute; inset: 0; background: url(assets/logo.webp) center top / min(1000px, 110vw) no-repeat; opacity: .4; -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 85%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 85%); }
+.rows { padding: 14px 0 6px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.rows[hidden] { display: none; }
+.track { display: flex; width: max-content; animation: slide var(--dur, 60s) linear infinite; }
+.track:hover, .track:focus-within { animation-play-state: paused; }
+.cell { flex: none; height: 124px; margin-right: 10px; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; border: 1px solid var(--edge); background: var(--card); }
+.cell img { height: 100%; width: auto; display: block; }
+.cell:focus-visible { outline: 3px solid var(--accent); }
+@keyframes slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .track { animation: none; } .rows { overflow-x: auto; } }
+h1 { margin: 0 0 10px; font-size: 20px; }
+.search { width: 100%; max-width: 520px; padding: 10px 12px; font-size: 16px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { border: 1px solid var(--edge); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 14px; cursor: pointer; }
+.chip small { color: var(--dim); margin-left: 4px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.on small { color: #ffe9d8; }
+.bar { display: flex; gap: 12px; align-items: center; margin-top: 10px; color: var(--dim); font-size: 14px; }
+.bar button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 14px; padding: 0; }
+main { padding: 16px; columns: 5 220px; column-gap: 12px; }
+.pin { break-inside: avoid; margin: 0 0 12px; border-radius: 10px; overflow: hidden; background: var(--card); border: 1px solid var(--edge); cursor: pointer; }
+.pin img { display: block; width: 100%; height: auto; }
+.pin .t { padding: 6px 8px 8px; font-size: 12px; color: var(--dim); }
+.empty { padding: 40px 16px; text-align: center; color: var(--dim); }
+.lb { position: fixed; inset: 0; background: rgba(0, 0, 0, .86); display: none; z-index: 20; align-items: center; justify-content: center; flex-direction: column; padding: 16px; }
+.lb.on { display: flex; }
+.lb img { max-width: min(96vw, 1100px); max-height: 76vh; border-radius: 8px; }
+.lb .meta { color: #eee; margin-top: 10px; text-align: center; max-width: 900px; font-size: 14px; }
+.lb .meta a { color: #ffb98a; }
+.lb .meta .chip { background: #3a3027; color: #fff; border-color: #5a4a3a; margin: 3px; }
+.nav { position: absolute; top: 50%; background: rgba(255, 255, 255, .15); color: #fff; border: none; font-size: 28px; width: 44px; height: 64px; cursor: pointer; border-radius: 8px; }
+.nav.l { left: 10px; } .nav.r { right: 10px; }
+.close { position: absolute; top: 12px; right: 16px; background: none; border: none; color: #fff; font-size: 32px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header>
+  <h1>Cat Cafe Reference Pit - Made by Hex :3</h1>
+  <input id="q" class="search" type="search" placeholder="Search tags (example: oven)" autocomplete="off">
+  <div id="chips" class="chips"></div>
+  <div class="bar"><span id="count"></span><button id="clear" hidden>Clear filters</button></div>
+</header>
+<section id="rows" class="rows" aria-label="Reference reel" hidden></section>
+<main id="grid"></main>
+<div id="lb" class="lb" role="dialog" aria-label="Image viewer">
+  <button class="close" id="x" aria-label="Close">&times;</button>
+  <button class="nav l" id="prev" aria-label="Previous">&#8249;</button>
+  <button class="nav r" id="next" aria-label="Next">&#8250;</button>
+  <img id="big" alt="">
+  <div class="meta" id="meta"></div>
+</div>
+<script>
+const state = { pins: [], tags: [], on: new Set(), q: "", shown: [], idx: 0 };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function matches(p) {
+  for (const t of state.on) if (!p.tags.includes(t)) return false;
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = p.tags.join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+function render() {
+  state.shown = state.pins.filter(matches);
+  $("count").textContent = state.shown.length + " of " + state.pins.length + " images";
+  $("clear").hidden = !(state.on.size || state.q);
+  $("chips").innerHTML = state.tags.map((t) => '<button class="chip' + (state.on.has(t.name) ? " on" : "") + '" data-t="' + esc(t.name) + '">' + esc(t.name) + "<small>" + t.count + "</small></button>").join("");
+  reel();
+  $("grid").innerHTML = state.shown.length ? state.shown.map((p, i) => '<div class="pin" data-i="' + i + '"><img loading="lazy" src="images/' + esc(p.file) + '" alt="' + esc(p.tags.join(", ")) + '">' + (p.tags.length ? '<div class="t">' + esc(p.tags.join(" · ")) + "</div>" : "") + "</div>").join("") : '<div class="empty">No images match. Try fewer tags.</div>';
+}
+
+function reel() {
+  const box = $("rows");
+  const list = state.shown.map((p, i) => ({ p, i }));
+  if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
+  const rowsData = list.length >= 6 ? [list.filter((_, k) => k % 2 === 0), list.filter((_, k) => k % 2 === 1)] : [list, list.slice().reverse()];
+  box.innerHTML = rowsData.map((row, r) => {
+    let half = row.slice();
+    while (half.length < 14) half = half.concat(row);
+    const cells = half.concat(half).map((x) => '<button class="cell" data-i="' + x.i + '" aria-label="Open image"><img src="images/' + esc(x.p.file) + '" alt="' + esc(x.p.tags.join(", ")) + '" draggable="false"></button>').join("");
+    const dur = Math.max(40, half.length * (r ? 5 : 4));
+    return '<div class="track" style="--dur:' + dur + 's">' + cells + "</div>";
+  }).join("");
+  box.hidden = false;
+}
+
+function open(i) {
+  state.idx = i;
+  const p = state.shown[i];
+  if (!p) return;
+  $("big").src = "images/" + p.file;
+  $("big").alt = p.tags.join(", ");
+  $("meta").innerHTML = p.tags.map((t) => '<button class="chip" data-lt="' + esc(t) + '">' + esc(t) + "</button>").join("") + '<br><a href="https://www.pinterest.com/pin/' + p.id + '/" target="_blank" rel="noopener">Open on Pinterest</a>';
+  $("lb").classList.add("on");
+}
+
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-t]");
+  if (!b) return;
+  const t = b.dataset.t;
+  state.on.has(t) ? state.on.delete(t) : state.on.add(t);
+  render();
+});
+$("q").addEventListener("input", (e) => { state.q = e.target.value; render(); });
+$("clear").addEventListener("click", () => { state.on.clear(); state.q = ""; $("q").value = ""; render(); });
+document.addEventListener("click", (e) => { const c = e.target.closest(".pin[data-i], .cell[data-i]"); if (c) open(Number(c.dataset.i)); });
+$("meta").addEventListener("click", (e) => { const b = e.target.closest("[data-lt]"); if (!b) return; state.on.add(b.dataset.lt); $("lb").classList.remove("on"); render(); window.scrollTo(0, 0); });
+$("x").addEventListener("click", () => $("lb").classList.remove("on"));
+$("prev").addEventListener("click", () => open((state.idx - 1 + state.shown.length) % state.shown.length));
+$("next").addEventListener("click", () => open((state.idx + 1) % state.shown.length));
+document.addEventListener("keydown", (e) => {
+  if (!$("lb").classList.contains("on")) return;
+  if (e.key === "Escape") $("lb").classList.remove("on");
+  if (e.key === "ArrowLeft") $("prev").click();
+  if (e.key === "ArrowRight") $("next").click();
+});
+
+fetch("data/pins.json", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+  state.pins = d.pins;
+  state.tags = d.tags;
+  render();
+}).catch(() => { $("grid").innerHTML = '<div class="empty">Could not load the library.</div>'; });
+</script>
+</body>
+</html>
